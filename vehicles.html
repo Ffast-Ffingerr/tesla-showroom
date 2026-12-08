@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehicles Catalogue | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <div id="sr-header-mount"></div>
+
+  <main class="sr-container">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <div>
+        <h1>Tesla Vehicle Catalogue</h1>
+        <p class="sr-muted">Model 3, Model Y, Model S, Model X, Cybertruck, and Certified Pre-Owned inventory.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <select id="v-filter-model" class="sr-select" style="width:auto;">
+          <option value="">All Models</option>
+          <option value="Model 3">Model 3</option>
+          <option value="Model Y">Model Y</option>
+          <option value="Model S">Model S</option>
+          <option value="Model X">Model X</option>
+          <option value="Cybertruck">Cybertruck</option>
+        </select>
+        <select id="v-filter-cond" class="sr-select" style="width:auto;">
+          <option value="">All Conditions</option>
+          <option value="new">New</option>
+          <option value="pre_owned">Pre-Owned</option>
+          <option value="used">Used</option>
+        </select>
+        <a href="/compare.html" class="sr-btn sr-btn-outline">Compare Models</a>
+      </div>
+    </div>
+
+    <div id="vehicles-list" class="sr-grid-3" style="margin-top:24px;">Loading catalogue...</div>
+  </main>
+
+  <div id="sr-footer-mount"></div>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    async function loadVehicles() {
+      const m = document.getElementById('v-filter-model').value;
+      const c = document.getElementById('v-filter-cond').value;
+      const qs = new URLSearchParams();
+      if (m) qs.set('model', m);
+      if (c) qs.set('condition', c);
+      const { vehicles } = await window.ShowroomAPI.request(`/api/vehicles?${qs.toString()}`);
+      document.getElementById('vehicles-list').innerHTML = vehicles.map((v) => `
+        <article class="sr-card">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span class="sr-pill">${v.condition.toUpperCase()} &bull; ${v.production_status.replace('_', ' ').toUpperCase()}</span>
+            ${v.promotion ? `<span class="sr-badge-promo">${v.promotion.discountPercent}% OFF</span>` : ''}
+          </div>
+          <h2 style="margin:12px 0 4px;font-size:20px;">${v.model_year} ${v.model_family}</h2>
+          <p class="sr-muted" style="margin:0 0 12px;">${v.trim_name}</p>
+          <p style="font-size:13px;">EPA Range: <strong>${v.epa_range_miles} mi</strong> &bull; 0–60: <strong>${v.acceleration_0_60_sec || '—'} s</strong><br/>Drivetrain: ${v.drivetrain}<br/>Units Available: ${v.available_units}</p>
+          <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;margin-top:12px;">
+            ${v.promotion
+              ? `<div>Original: ${window.ShowroomAPI.formatMoney(v.base_price_cents)}</div>
+                 <div style="color:#ff6b6f;">Savings: -${window.ShowroomAPI.formatMoney(v.promotion.discountCents)}</div>
+                 <div style="font-size:19px;"><strong>Final: ${window.ShowroomAPI.formatMoney(v.promotion.finalPriceCents)}</strong></div>`
+              : `<div style="font-size:19px;"><strong>${window.ShowroomAPI.formatMoney(v.base_price_cents)}</strong></div>`}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+            <a class="sr-btn sr-btn-primary" href="/vehicle-details.html?slug=${v.slug}">View Details</a>
+            <a class="sr-btn sr-btn-outline" href="/design.html?slug=${v.slug}">Configure</a>
+            <a class="sr-btn sr-btn-outline" href="/appointments.html?vehicle=${v.id}">Book Visit</a>
+          </div>
+        </article>`).join('') || '<p>No vehicles matched your filter.</p>';
+    }
+    document.getElementById('v-filter-model').addEventListener('change', loadVehicles);
+    document.getElementById('v-filter-cond').addEventListener('change', loadVehicles);
+    window.addEventListener('sr:currency-changed', loadVehicles);
+    document.addEventListener('DOMContentLoaded', loadVehicles);
+  </script>
+</body>
+</html>

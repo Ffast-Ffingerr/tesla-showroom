@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Configure Your Vehicle | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <div id="sr-header-mount"></div>
+
+  <main class="sr-container">
+    <h1>Vehicle Studio &amp; Configurator</h1>
+    <div style="margin:14px 0 24px;">
+      <label for="cfg-model-select">Select Base Model &amp; Trim:</label>
+      <select id="cfg-model-select" class="sr-select" style="max-width:460px;margin-top:6px;"></select>
+    </div>
+
+    <div class="sr-grid-2">
+      <div class="sr-card">
+        <img id="cfg-hero-img" src="/assets/images/placeholder-car.jpg" alt="Configured Vehicle" loading="lazy" style="width:100%;border-radius:6px;" />
+        <div id="cfg-specs" style="margin-top:16px;"></div>
+        <p class="sr-muted" style="font-size:12px;margin-top:12px;">Full Self-Driving (Supervised) requires the driver to remain attentive at all times and does not make the vehicle autonomous.</p>
+      </div>
+      <div class="sr-card">
+        <div id="cfg-options">Loading configuration options...</div>
+        <div id="cfg-pricing" style="margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,0.12);line-height:1.85;"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;">
+          <button id="cfg-buy-btn" class="sr-btn sr-btn-primary">Buy Now (Choose Appointment or Delivery)</button>
+          <button id="cfg-cart-btn" class="sr-btn sr-btn-outline">Add to Unified Cart</button>
+          <a id="cfg-appt-link" href="/appointments.html" class="sr-btn sr-btn-accent">Book Showroom Appointment (50% Off)</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="sr-footer-mount"></div>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    let currentData = null;
+    const selected = {};
+
+    async function initConfigurator() {
+      const { vehicles } = await window.ShowroomAPI.request('/api/vehicles');
+      const sel = document.getElementById('cfg-model-select');
+      sel.innerHTML = vehicles.map((v) => `<option value="${v.slug}">${v.model_year} ${v.model_family} — ${v.trim_name}</option>`).join('');
+      const qsSlug = new URLSearchParams(location.search).get('slug');
+      if (qsSlug && vehicles.some((v) => v.slug === qsSlug)) sel.value = qsSlug;
+      sel.addEventListener('change', () => loadVehicleConfig(sel.value));
+      await loadVehicleConfig(sel.value);
+    }
+
+    async function loadVehicleConfig(slug) {
+      currentData = await window.ShowroomAPI.request(`/api/vehicles/${slug}`);
+      const { vehicle, configurations } = currentData;
+      document.getElementById('cfg-hero-img').src = (vehicle.exterior_images && vehicle.exterior_images[0]) || '/assets/images/placeholder-car.jpg';
+      document.getElementById('cfg-appt-link').href = `/appointments.html?vehicle=${vehicle.id}`;
+
+      const groups = {};
+      for (const opt of configurations) {
+        if (!groups[opt.option_type]) groups[opt.option_type] = [];
+        groups[opt.option_type].push(opt);
+        if (!selected[opt.option_type]) selected[opt.option_type] = opt.option_code;
+      }
+
+      document.getElementById('cfg-options').innerHTML = Object.entries(groups).map(([type, opts]) => `
+        <div style="margin-bottom:16px;">
+          <h3 style="text-transform:capitalize;margin:0 0 8px;font-size:15px;">${type.replace('_', ' ')}</h3>
+          <div>${opts.map((o) => `
+            <button type="button" class="sr-option-btn ${selected[type] === o.option_code ? 'selected' : ''}" data-type="${type}" data-code="${o.option_code}">
+              ${o.swatch_hex ? `<span class="sr-swatch" style="background:${o.swatch_hex};"></span>` : ''}
+              ${o.label} (${o.price_delta_cents ? '+' + window.ShowroomAPI.formatMoney(o.price_delta_cents) : 'Included'})
+            </button>`).join('')}</div>
+        </div>`).join('') || '<p>Standard factory configuration.</p>';
+
+      document.querySelectorAll('.sr-option-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selected[btn.dataset.type] = btn.dataset.code;
+          loadVehicleConfig(slug);
+        });
+      });
+      updateSummary();
+    }
+
+    function updateSummary() {
+      const { vehicle, configurations, promotion } = currentData;
+      let deltaCents = 0;
+      let deltaRange = 0;
+      for (const [type, code] of Object.entries(selected)) {
+        const match = configurations.find((c) => c.option_type === type && c.option_code === code);
+        if (match) {
+          deltaCents += Number(match.price_delta_cents);
+          deltaRange += Number(match.range_delta_miles);
+        }
+      }
+      const grossCents = Number(vehicle.base_price_cents) + deltaCents;
+      const discountCents = promotion ? Math.round(grossCents * (promotion.discountPercent / 100)) : 0;
+      const finalCents = grossCents - discountCents;
+
+      document.getElementById('cfg-specs').innerHTML = `
+        <strong>Estimated Range:</strong> ${vehicle.epa_range_miles + deltaRange} mi (EPA) &bull;
+        <strong>0–60 mph:</strong> ${vehicle.acceleration_0_60_sec || '—'} s &bull;
+        <strong>Delivery:</strong> ${vehicle.delivery_estimate_text}`;
+
+      document.getElementById('cfg-pricing').innerHTML = `
+        <div>Configured Vehicle Price: <strong>${window.ShowroomAPI.formatMoney(grossCents)}</strong></div>
+        ${promotion ? `<div style="color:#ff6b6f;">${promotion.discountPercent}% Promotional Discount: <strong>-${window.ShowroomAPI.formatMoney(discountCents)}</strong></div>
+        <div style="font-size:21px;">Final Price: <strong>${window.ShowroomAPI.formatMoney(finalCents)}</strong></div>
+        <div style="font-size:13px;color:#9ca3af;">Customer Savings: ${window.ShowroomAPI.formatMoney(discountCents)} (Verified on server at checkout)</div>` : ''}`;
+    }
+
+    async function addConfiguredToCart(redirectTo) {
+      await window.ShowroomAPI.request('/api/cart/items', {
+        method: 'POST',
+        body: JSON.stringify({
+          itemType: 'vehicle',
+          vehicleId: currentData.vehicle.id,
+          selectedOptions: selected,
+          quantity: 1,
+        }),
+      });
+      window.dispatchEvent(new Event('sr:cart-updated'));
+      window.location.href = redirectTo;
+    }
+
+    document.getElementById('cfg-buy-btn').addEventListener('click', () => addConfiguredToCart('/vehicle-checkout.html'));
+    document.getElementById('cfg-cart-btn').addEventListener('click', () => addConfiguredToCart('/cart.html'));
+    window.addEventListener('sr:currency-changed', updateSummary);
+    document.addEventListener('DOMContentLoaded', initConfigurator);
+  </script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Dashboard | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <div id="sr-header-mount"></div>
+
+  <main class="sr-container">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <h1>Customer Account Dashboard</h1>
+      <div style="display:flex;gap:10px;">
+        <a id="admin-jump" href="/admin.html" class="sr-btn sr-btn-accent" style="display:none;">Admin Dashboard</a>
+        <button id="logout-btn" class="sr-btn sr-btn-outline">Sign Out</button>
+      </div>
+    </div>
+
+    <div class="sr-grid-2" style="margin-top:20px;">
+      <form id="profile-form" class="sr-card">
+        <h3>Personal Information</h3>
+        <label>First Name</label><input id="p-first" required class="sr-input" style="margin-bottom:8px;" />
+        <label>Last Name</label><input id="p-last" required class="sr-input" style="margin-bottom:8px;" />
+        <label>Country (ISO-2)</label><input id="p-country" maxlength="2" required class="sr-input" style="margin-bottom:8px;" />
+        <label>Preferred Currency</label><input id="p-currency" maxlength="3" required class="sr-input" style="margin-bottom:12px;" />
+        <button type="submit" class="sr-btn sr-btn-primary">Save Profile</button>
+        <div id="p-status" style="margin-top:8px;font-size:13px;"></div>
+      </form>
+
+      <section class="sr-card">
+        <h3>Showroom Appointments</h3>
+        <div id="acct-appts">Loading appointments...</div>
+      </section>
+    </div>
+
+    <section class="sr-card" style="margin-top:24px;">
+      <h3>Orders, Delivery Tracking &amp; Receipts</h3>
+      <div id="acct-orders">Loading orders...</div>
+    </section>
+
+    <section class="sr-card" style="margin-top:24px;">
+      <h3>Transaction History</h3>
+      <div id="acct-tx">Loading transactions...</div>
+    </section>
+
+    <section class="sr-card" style="margin-top:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <h3>Support Enquiries</h3>
+        <a href="/support.html" class="sr-btn sr-btn-outline">Request Support</a>
+      </div>
+      <div id="acct-enquiries" style="margin-top:10px;">Loading enquiries...</div>
+    </section>
+  </main>
+
+  <div id="sr-footer-mount"></div>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    async function loadDashboard() {
+      try {
+        const [{ user }, { orders }, { appointments }, { transactions }, { enquiries }] = await Promise.all([
+          window.ShowroomAPI.request('/api/auth/me'),
+          window.ShowroomAPI.request('/api/account/orders'),
+          window.ShowroomAPI.request('/api/account/appointments'),
+          window.ShowroomAPI.request('/api/account/transactions'),
+          window.ShowroomAPI.request('/api/account/enquiries'),
+        ]);
+
+        if (user.admin_role) document.getElementById('admin-jump').style.display = 'inline-flex';
+        document.getElementById('p-first').value = user.first_name;
+        document.getElementById('p-last').value = user.last_name;
+        document.getElementById('p-country').value = user.country_code;
+        document.getElementById('p-currency').value = user.preferred_currency;
+
+        document.getElementById('acct-appts').innerHTML = appointments.map((a) => `
+          <div style="border-bottom:1px solid rgba(255,255,255,0.1);padding:10px 0;">
+            <strong>${a.booking_ref}</strong> — ${a.appointment_type} (${a.status})<br/>
+            <small class="sr-muted">${a.showroom_name}</small>
+            ${['pending_payment', 'confirmed'].includes(a.status)
+              ? `<div style="margin-top:6px;"><button class="sr-btn sr-btn-outline cancel-apt" data-ref="${a.booking_ref}">Cancel Appointment</button></div>`
+              : ''}
+          </div>`).join('') || '<p class="sr-muted">No showroom appointments yet.</p>';
+
+        document.querySelectorAll('.cancel-apt').forEach((btn) => btn.addEventListener('click', async () => {
+          await window.ShowroomAPI.request(`/api/account/appointments/${btn.dataset.ref}/cancel`, { method: 'POST' });
+          loadDashboard();
+        }));
+
+        document.getElementById('acct-orders').innerHTML = orders.map((o) => `
+          <div style="border-bottom:1px solid rgba(255,255,255,0.1);padding:12px 0;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+            <div>
+              <strong>${o.order_number}</strong> (${o.order_kind}) — <strong>${o.status.toUpperCase()}</strong><br/>
+              <small class="sr-muted">Total: ${o.currency} ${(o.total_cents / 100).toFixed(2)}</small>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <a class="sr-btn sr-btn-outline" href="/order-tracking.html">Track</a>
+              <a class="sr-btn sr-btn-primary" href="/api/account/orders/${o.order_number}/receipt">Download Receipt</a>
+            </div>
+          </div>`).join('') || '<p class="sr-muted">No orders placed yet.</p>';
+
+        document.getElementById('acct-tx').innerHTML = transactions.map((t) => `
+          <div style="border-bottom:1px solid rgba(255,255,255,0.1);padding:8px 0;">
+            ${t.provider.toUpperCase()} (${t.provider_intent_id}) &bull; ${t.status} &bull; ${t.currency} ${(t.amount_cents / 100).toFixed(2)}
+          </div>`).join('') || '<p class="sr-muted">No transactions recorded.</p>';
+
+        document.getElementById('acct-enquiries').innerHTML = enquiries.map((q) => `
+          <div style="border-bottom:1px solid rgba(255,255,255,0.1);padding:8px 0;">
+            <strong>${q.topic}</strong> (${q.status})<p class="sr-muted" style="margin:4px 0 0;">${q.message}</p>
+          </div>`).join('') || '<p class="sr-muted">No enquiries submitted.</p>';
+      } catch (_) {
+        window.location.href = '/login.html';
+      }
+    }
+
+    document.getElementById('profile-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await window.ShowroomAPI.request('/api/account/profile', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          firstName: document.getElementById('p-first').value,
+          lastName: document.getElementById('p-last').value,
+          countryCode: document.getElementById('p-country').value.toUpperCase(),
+          preferredCurrency: document.getElementById('p-currency').value.toUpperCase(),
+        }),
+      });
+      document.getElementById('p-status').textContent = 'Profile saved.';
+    });
+
+    document.getElementById('logout-btn').addEventListener('click', async () => {
+      await window.ShowroomAPI.request('/api/auth/logout', { method: 'POST' });
+      window.location.href = '/login.html';
+    });
+
+    document.addEventListener('DOMContentLoaded', loadDashboard);
+  </script>
+</body>
+</html>

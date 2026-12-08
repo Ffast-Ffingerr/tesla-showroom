@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehicle Checkout | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+  <script src="https://js.stripe.com/v3/"></script>
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <header class="sr-topbar">
+    <a href="/index.html" style="color:#fff;font-weight:700;text-decoration:none;">EV SHOWROOM</a>
+    <nav class="sr-nav-links"><a href="/vehicles.html">Vehicles</a><a href="/cart.html">Cart</a><a href="/account.html">Account</a></nav>
+  </header>
+
+  <main class="sr-container">
+    <h1>Vehicle Purchase Checkout</h1>
+    <div class="sr-card" style="margin:20px 0;">
+      <h3>Select Purchase Path</h3>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;">
+        <a href="/appointments.html" class="sr-btn sr-btn-outline">Option A: Book a Showroom Appointment First (50% Off Fee)</a>
+        <a href="#direct-checkout-panel" class="sr-btn sr-btn-primary">Option B: Buy Vehicle &amp; Arrange Delivery</a>
+      </div>
+    </div>
+
+    <div id="direct-checkout-panel" class="sr-grid-2">
+      <form id="checkout-form" class="sr-card">
+        <h3>Customer &amp; Delivery Details</h3>
+        <label>Email</label><input id="co-email" type="email" required class="sr-input" style="margin-bottom:10px;" />
+        <label>International Phone</label><input id="co-phone" type="tel" required placeholder="+1 512 555 0199" class="sr-input" style="margin-bottom:10px;" />
+        <label>Delivery Method</label>
+        <select id="co-delivery-method" class="sr-select" style="margin-bottom:10px;">
+          <option value="showroom_collection">Showroom Collection</option>
+          <option value="home_delivery">Home Delivery</option>
+          <option value="business_delivery">Business Address Delivery</option>
+        </select>
+        <label>Full Name</label><input id="co-name" required class="sr-input" style="margin-bottom:10px;" />
+        <label>Street Address</label><input id="co-line1" required class="sr-input" style="margin-bottom:10px;" />
+        <div class="sr-grid-2">
+          <div><label>City</label><input id="co-city" required class="sr-input" /></div>
+          <div><label>State / Region</label><input id="co-state" required class="sr-input" /></div>
+        </div>
+        <div class="sr-grid-2" style="margin-top:10px;">
+          <div><label>Postal Code</label><input id="co-postal" required class="sr-input" /></div>
+          <div><label>Country (ISO-2)</label><input id="co-country" value="US" maxlength="2" required class="sr-input" /></div>
+        </div>
+        <label style="display:block;margin-top:12px;">Payment Provider</label>
+        <select id="co-provider" class="sr-select" style="margin-bottom:14px;">
+          <option value="stripe">Stripe (Cards, Apple Pay, Google Pay, Klarna)</option>
+          <option value="paypal">PayPal</option>
+        </select>
+        <button type="submit" class="sr-btn sr-btn-primary">Create Secure Order &amp; Load Payment</button>
+      </form>
+
+      <div class="sr-card">
+        <h3>Server-Verified Price &amp; Payment</h3>
+        <div id="co-summary">Loading summary...</div>
+        <div id="stripe-express-el" style="margin-top:16px;"></div>
+        <div id="stripe-payment-el" style="margin-top:12px;"></div>
+        <button id="stripe-confirm-btn" class="sr-btn sr-btn-accent" style="display:none;margin-top:14px;width:100%;">Complete Secure Payment</button>
+        <div id="paypal-btn-container" style="margin-top:16px;"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script>
+    async function loadSummary() {
+      const method = document.getElementById('co-delivery-method').value;
+      const country = document.getElementById('co-country').value || 'US';
+      const s = await window.ShowroomAPI.request(`/api/cart?vehicleDeliveryMethod=${method}&countryCode=${country}`);
+      document.getElementById('co-summary').innerHTML = `
+        <p>Original Subtotal: ${window.ShowroomAPI.formatMoney(s.subtotalCents)}</p>
+        <p style="color:#ff6b6f;">Promotional Discount: -${window.ShowroomAPI.formatMoney(s.discountCents)}</p>
+        <p>Delivery Fee: ${window.ShowroomAPI.formatMoney(s.deliveryFeeCents)}</p>
+        <p>Estimated Tax: ${window.ShowroomAPI.formatMoney(s.taxCents)}</p>
+        <p style="font-size:19px;"><strong>Final Total: ${window.ShowroomAPI.formatMoney(s.totalCents)}</strong></p>`;
+    }
+    document.getElementById('co-delivery-method').addEventListener('change', loadSummary);
+    loadSummary();
+
+    document.getElementById('checkout-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const cfg = await window.ShowroomAPI.request('/api/config/public');
+      const provider = document.getElementById('co-provider').value;
+      const addr = {
+        fullName: document.getElementById('co-name').value,
+        line1: document.getElementById('co-line1').value,
+        city: document.getElementById('co-city').value,
+        stateRegion: document.getElementById('co-state').value,
+        postalCode: document.getElementById('co-postal').value,
+        countryCode: document.getElementById('co-country').value.toUpperCase(),
+      };
+      const res = await window.ShowroomAPI.request('/api/checkout/create-order', {
+        method: 'POST',
+        body: JSON.stringify({
+          customerEmail: document.getElementById('co-email').value,
+          customerPhone: document.getElementById('co-phone').value,
+          currency: window.ShowroomAPI.getCurrency(),
+          paymentProvider: provider,
+          vehicleDeliveryMethod: document.getElementById('co-delivery-method').value,
+          vehicleDeliveryAddress: addr,
+          shippingAddress: addr,
+        }),
+      });
+
+      if (provider === 'stripe') {
+        const stripeInstance = Stripe(cfg.stripePublishableKey);
+        const elementsInstance = stripeInstance.elements({ clientSecret: res.payment.clientSecret, appearance: { theme: 'night' } });
+        elementsInstance.create('expressCheckout').mount('#stripe-express-el');
+        elementsInstance.create('payment').mount('#stripe-payment-el');
+        const btn = document.getElementById('stripe-confirm-btn');
+        btn.style.display = 'block';
+        btn.onclick = async () => {
+          const { error } = await stripeInstance.confirmPayment({
+            elements: elementsInstance,
+            confirmParams: { return_url: `${window.location.origin}/order-success.html?ref=${res.order.order_number}` },
+          });
+          if (error) alert(error.message);
+        };
+      } else {
+        const script = document.createElement('script');
+        script.src = `https://www.paypal.com/sdk/js?client-id=${cfg.paypalClientId}&currency=${res.order.currency}`;
+        script.onload = () => {
+          window.paypal.Buttons({
+            createOrder: () => res.payment.paypalOrderId,
+            onApprove: async (data) => {
+              await window.ShowroomAPI.request(`/api/checkout/paypal/capture/${data.orderID}`, { method: 'POST' });
+              window.location.href = `/order-success.html?ref=${res.order.order_number}`;
+            },
+          }).render('#paypal-btn-container');
+        };
+        document.head.appendChild(script);
+      }
+    });
+  </script>
+</body>
+</html>

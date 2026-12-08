@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shopping Cart | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <header class="sr-topbar">
+    <a href="/index.html" style="color:#fff;font-weight:700;letter-spacing:0.12em;text-decoration:none;">EV SHOWROOM</a>
+    <nav class="sr-nav-links" aria-label="Main Navigation">
+      <a href="/vehicles.html">Vehicles</a><a href="/inventory.html">New Inventory</a><a href="/used-inventory.html">Used Inventory</a>
+      <a href="/compare.html">Compare</a><a href="/shop.html">Accessories</a><a href="/appointments.html">Appointments</a>
+      <a href="/cart.html">Cart</a><a href="/account.html">Account</a>
+      <select id="sr-currency-select" class="sr-select" aria-label="Currency Selector" style="width:auto;padding:4px 8px;">
+        <option value="USD">USD</option><option value="CAD">CAD</option><option value="EUR">EUR</option>
+        <option value="GBP">GBP</option><option value="AUD">AUD</option><option value="CHF">CHF</option>
+      </select>
+    </nav>
+  </header>
+
+  <main class="sr-container">
+    <h1>Unified Shopping Cart</h1>
+    <div class="sr-grid-2" style="margin-top:20px;">
+      <section id="cart-items-list" class="sr-card">Loading cart...</section>
+      <aside class="sr-card">
+        <h3>Order Summary &amp; Fulfillment</h3>
+        <div style="margin:14px 0;">
+          <label for="veh-delivery">Vehicle Delivery / Collection</label>
+          <select id="veh-delivery" class="sr-select">
+            <option value="showroom_collection">Showroom Collection (Free)</option>
+            <option value="home_delivery">Home Delivery</option>
+            <option value="business_delivery">Business Address Delivery</option>
+          </select>
+        </div>
+        <div style="margin:14px 0;">
+          <label for="acc-shipping">Accessories Shipping Method</label>
+          <select id="acc-shipping" class="sr-select">
+            <option value="standard_parcel">Standard Parcel Shipping</option>
+            <option value="express_parcel">Express Parcel Shipping</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;margin:14px 0;">
+          <input id="promo-input" class="sr-input" placeholder="Accessory promo code (e.g. HOLIDAY10ACC)" />
+          <button id="apply-promo-btn" class="sr-btn sr-btn-outline">Apply</button>
+        </div>
+        <div id="cart-totals" style="line-height:1.9;border-top:1px solid #2b2d33;padding-top:12px;"></div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:18px;">
+          <a href="/vehicle-checkout.html" class="sr-btn sr-btn-primary">Proceed to Vehicle / Combined Checkout</a>
+          <a href="/accessory-checkout.html" class="sr-btn sr-btn-outline">Independent Accessories Checkout</a>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="sr-disclaimer-footer">
+    Independent EV Showroom &amp; Accessories Store. All trademarks belong to their respective owners. <a href="/privacy.html">Privacy</a> &bull; <a href="/terms.html">Terms</a>
+  </footer>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script>
+    async function renderCart() {
+      const vehMethod = document.getElementById('veh-delivery').value;
+      const accMethod = document.getElementById('acc-shipping').value;
+      const data = await window.ShowroomAPI.request(`/api/cart?vehicleDeliveryMethod=${vehMethod}&accessoryShippingMethod=${accMethod}`);
+      const list = document.getElementById('cart-items-list');
+      if (!data.items.length) {
+        list.innerHTML = '<p>Your cart is empty. Browse <a href="/vehicles.html" style="color:#fff;">Vehicles</a> or <a href="/shop.html" style="color:#fff;">Accessories</a>.</p>';
+      } else {
+        list.innerHTML = data.items.map((item) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #25262b;padding:12px 0;gap:12px;">
+            <div style="display:flex;gap:12px;align-items:center;">
+              <img src="${item.image}" alt="${item.title}" loading="lazy" style="width:64px;height:44px;object-fit:cover;border-radius:4px;" />
+              <div>
+                <strong>${item.title}</strong>
+                <div style="font-size:12px;color:#9ea2a8;">Fulfillment: ${item.fulfillmentGroup === 'vehicle_delivery' ? 'Vehicle Delivery / Collection' : 'Parcel Shipping'}</div>
+                ${item.promoApplied ? `<span class="sr-badge-promo">${item.promoApplied}</span>` : ''}
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <input type="number" min="1" max="20" value="${item.quantity}" data-id="${item.id}" class="sr-input qty-input" style="width:68px;" />
+              <span>${window.ShowroomAPI.formatMoney(item.lineTotalCents)}</span>
+              <button class="sr-btn sr-btn-outline rm-btn" data-id="${item.id}">Remove</button>
+            </div>
+          </div>`).join('');
+      }
+      document.getElementById('cart-totals').innerHTML = `
+        <div>Subtotal: <strong>${window.ShowroomAPI.formatMoney(data.subtotalCents)}</strong></div>
+        <div style="color:#ff6b6f;">Promotional Savings: <strong>-${window.ShowroomAPI.formatMoney(data.discountCents)}</strong></div>
+        <div>Delivery / Shipping: <strong>${window.ShowroomAPI.formatMoney(data.deliveryFeeCents)}</strong></div>
+        <div>Estimated Tax: <strong>${window.ShowroomAPI.formatMoney(data.taxCents)}</strong></div>
+        <div style="font-size:18px;margin-top:6px;">Final Total: <strong>${window.ShowroomAPI.formatMoney(data.totalCents)}</strong></div>`;
+      document.querySelectorAll('.qty-input').forEach((el) => el.addEventListener('change', async (e) => {
+        await window.ShowroomAPI.request(`/api/cart/items/${e.target.dataset.id}`, { method: 'PATCH', body: JSON.stringify({ quantity: Number(e.target.value) }) });
+        renderCart();
+      }));
+      document.querySelectorAll('.rm-btn').forEach((el) => el.addEventListener('click', async (e) => {
+        await window.ShowroomAPI.request(`/api/cart/items/${e.target.dataset.id}`, { method: 'DELETE' });
+        renderCart();
+      }));
+    }
+    document.getElementById('veh-delivery').addEventListener('change', renderCart);
+    document.getElementById('acc-shipping').addEventListener('change', renderCart);
+    document.getElementById('apply-promo-btn').addEventListener('click', async () => {
+      await window.ShowroomAPI.request('/api/cart/promo', { method: 'POST', body: JSON.stringify({ promoCode: document.getElementById('promo-input').value.trim() || null }) });
+      renderCart();
+    });
+    window.addEventListener('sr:currency-changed', renderCart);
+    renderCart();
+  </script>
+</body>
+</html>

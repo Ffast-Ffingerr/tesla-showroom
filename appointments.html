@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Showroom Appointment Booking | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+  <script src="https://js.stripe.com/v3/"></script>
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <header class="sr-topbar">
+    <a href="/index.html" style="color:#fff;font-weight:700;text-decoration:none;">EV SHOWROOM</a>
+    <nav class="sr-nav-links"><a href="/vehicles.html">Vehicles</a><a href="/demo-drive.html">Test Drive</a><a href="/cart.html">Cart</a></nav>
+  </header>
+
+  <main class="sr-container">
+    <h1>Book a Showroom Consultation or Test Drive</h1>
+    <p style="color:#9ea2a8;">Christmas Event: Eligible appointment fees receive an automatic 50% discount. An appointment does not automatically constitute a vehicle purchase.</p>
+    <div class="sr-grid-2" style="margin-top:20px;">
+      <form id="apt-form" class="sr-card">
+        <label>Vehicle Model</label><select id="apt-vehicle" class="sr-select" style="margin-bottom:10px;"></select>
+        <label>Appointment Type</label>
+        <select id="apt-type" class="sr-select" style="margin-bottom:10px;">
+          <option value="test_drive">Test Drive</option>
+          <option value="vehicle_consultation">Vehicle Consultation</option>
+          <option value="showroom_visit">Showroom Visit</option>
+          <option value="configuration_consultation">Vehicle Configuration Consultation</option>
+          <option value="purchase_consultation">Purchase Consultation</option>
+        </select>
+        <label>Showroom Location</label><select id="apt-showroom" class="sr-select" style="margin-bottom:10px;"></select>
+        <label>Date</label><input id="apt-date" type="date" required class="sr-input" style="margin-bottom:10px;" />
+        <label>Available Time Slot</label><select id="apt-slot" required class="sr-select" style="margin-bottom:10px;"></select>
+        <label>Full Name</label><input id="apt-name" required class="sr-input" style="margin-bottom:10px;" />
+        <label>Email</label><input id="apt-email" type="email" required class="sr-input" style="margin-bottom:10px;" />
+        <label>Phone</label><input id="apt-phone" required class="sr-input" style="margin-bottom:10px;" />
+        <button type="submit" class="sr-btn sr-btn-primary">Reserve Slot &amp; Pay Appointment Fee</button>
+      </form>
+      <div class="sr-card">
+        <h3>Appointment Fee Summary</h3>
+        <div id="apt-fee-box" style="line-height:1.9;"></div>
+        <div id="apt-stripe-el" style="margin-top:16px;"></div>
+        <button id="apt-pay-btn" class="sr-btn sr-btn-accent" style="display:none;margin-top:12px;">Confirm &amp; Pay Fee</button>
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script>
+    async function initBooking() {
+      const [{ vehicles }, { showrooms }] = await Promise.all([
+        window.ShowroomAPI.request('/api/vehicles'),
+        window.ShowroomAPI.request('/api/appointments/showrooms'),
+      ]);
+      document.getElementById('apt-vehicle').innerHTML = vehicles.map((v) => `<option value="${v.id}">${v.model_family} — ${v.trim_name}</option>`).join('');
+      document.getElementById('apt-showroom').innerHTML = showrooms.map((s) => `<option value="${s.id}" data-fee="${s.appointment_fee_cents}">${s.name} (${s.city})</option>`).join('');
+      document.getElementById('apt-date').value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      refreshFee();
+      loadSlots();
+    }
+
+    function refreshFee() {
+      const sel = document.getElementById('apt-showroom');
+      const fee = Number(sel.options[sel.selectedIndex]?.dataset.fee || 15000);
+      const disc = Math.round(fee * 0.5);
+      document.getElementById('apt-fee-box').innerHTML = `
+        <div>Original Appointment Fee: ${window.ShowroomAPI.formatMoney(fee)}</div>
+        <div style="color:#ff6b6f;">50% Christmas Discount: -${window.ShowroomAPI.formatMoney(disc)}</div>
+        <div style="font-size:18px;"><strong>Final Appointment Fee: ${window.ShowroomAPI.formatMoney(fee - disc)}</strong></div>`;
+    }
+
+    async function loadSlots() {
+      const showroomId = document.getElementById('apt-showroom').value;
+      const date = document.getElementById('apt-date').value;
+      if (!showroomId || !date) return;
+      const { slots } = await window.ShowroomAPI.request(`/api/appointments/availability?showroomId=${showroomId}&date=${date}`);
+      document.getElementById('apt-slot').innerHTML = slots
+        .filter((s) => s.available)
+        .map((s) => `<option value="${s.startIso}|${s.endIso}">${s.label}</option>`)
+        .join('') || '<option value="">No slots available on this date</option>';
+    }
+
+    document.getElementById('apt-showroom').addEventListener('change', () => { refreshFee(); loadSlots(); });
+    document.getElementById('apt-date').addEventListener('change', loadSlots);
+
+    document.getElementById('apt-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const [slotStartIso, slotEndIso] = document.getElementById('apt-slot').value.split('|');
+      const cfg = await window.ShowroomAPI.request('/api/config/public');
+      const res = await window.ShowroomAPI.request('/api/appointments/book', {
+        method: 'POST',
+        body: JSON.stringify({
+          showroomId: document.getElementById('apt-showroom').value,
+          vehicleId: document.getElementById('apt-vehicle').value,
+          appointmentType: document.getElementById('apt-type').value,
+          slotStartIso,
+          slotEndIso,
+          customerName: document.getElementById('apt-name').value,
+          customerEmail: document.getElementById('apt-email').value,
+          customerPhone: document.getElementById('apt-phone').value,
+          currency: window.ShowroomAPI.getCurrency(),
+          paymentProvider: 'stripe',
+        }),
+      });
+      const stripe = Stripe(cfg.stripePublishableKey);
+      const elements = stripe.elements({ clientSecret: res.payment.clientSecret, appearance: { theme: 'night' } });
+      elements.create('payment').mount('#apt-stripe-el');
+      const btn = document.getElementById('apt-pay-btn');
+      btn.style.display = 'block';
+      btn.onclick = async () => {
+        const { error } = await stripe.confirmPayment({
+          elements,
+          confirmParams: { return_url: `${window.location.origin}/order-success.html?ref=${res.appointment.booking_ref}` },
+        });
+        if (error) alert(error.message);
+      };
+    });
+    initBooking();
+  </script>
+</body>
+</html>

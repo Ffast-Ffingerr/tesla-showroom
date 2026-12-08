@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schedule a Test Drive | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+  <script src="https://js.stripe.com/v3/"></script>
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <div id="sr-header-mount"></div>
+
+  <main class="sr-container">
+    <h1>Schedule a Showroom Test Drive</h1>
+    <p class="sr-muted">Live showroom slot availability prevents double bookings. Christmas Event: 50% off eligible test-drive reservation fees.</p>
+
+    <div class="sr-grid-2" style="margin-top:24px;">
+      <form id="dd-form" class="sr-card">
+        <label>Select Vehicle</label><select id="dd-vehicle" class="sr-select" style="margin-bottom:10px;"></select>
+        <label>Showroom Location</label><select id="dd-showroom" class="sr-select" style="margin-bottom:10px;"></select>
+        <label>Date</label><input id="dd-date" type="date" required class="sr-input" style="margin-bottom:10px;" />
+        <label>Available Time Slot</label><select id="dd-slot" required class="sr-select" style="margin-bottom:10px;"></select>
+        <label>Full Name</label><input id="dd-name" required class="sr-input" style="margin-bottom:10px;" />
+        <label>Email</label><input id="dd-email" type="email" required class="sr-input" style="margin-bottom:10px;" />
+        <label>International Phone</label><input id="dd-phone" required placeholder="+1 512 555 0199" class="sr-input" style="margin-bottom:14px;" />
+        <button type="submit" class="sr-btn sr-btn-primary">Reserve Test Drive &amp; Load Payment</button>
+      </form>
+      <div class="sr-card">
+        <h3>Reservation Fee &amp; Showroom Map</h3>
+        <div id="dd-fee" style="line-height:1.9;margin-bottom:14px;"></div>
+        <div id="dd-location-details" class="sr-muted" style="font-size:13px;margin-bottom:16px;"></div>
+        <div id="dd-stripe-el"></div>
+        <button id="dd-pay-btn" class="sr-btn sr-btn-accent" style="display:none;margin-top:12px;width:100%;">Confirm &amp; Pay Test-Drive Fee</button>
+      </div>
+    </div>
+  </main>
+
+  <div id="sr-footer-mount"></div>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    let showroomsCache = [];
+    async function initDemoDrive() {
+      const [{ vehicles }, { showrooms }] = await Promise.all([
+        window.ShowroomAPI.request('/api/vehicles'),
+        window.ShowroomAPI.request('/api/appointments/showrooms'),
+      ]);
+      showroomsCache = showrooms;
+      document.getElementById('dd-vehicle').innerHTML = vehicles.map((v) => `<option value="${v.id}">${v.model_year} ${v.model_family} — ${v.trim_name}</option>`).join('');
+      document.getElementById('dd-showroom').innerHTML = showrooms.map((s) => `<option value="${s.id}">${s.name} (${s.city})</option>`).join('');
+      document.getElementById('dd-date').value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+      await updateShowroomAndSlots();
+    }
+
+    async function updateShowroomAndSlots() {
+      const sid = document.getElementById('dd-showroom').value;
+      const date = document.getElementById('dd-date').value;
+      const hub = showroomsCache.find((s) => s.id === sid);
+      if (hub) {
+        const fee = Number(hub.appointment_fee_cents || 15000);
+        const disc = Math.round(fee * 0.5);
+        document.getElementById('dd-fee').innerHTML = `
+          <div>Original Fee: ${window.ShowroomAPI.formatMoney(fee)}</div>
+          <div style="color:#ff6b6f;">50% Promo Discount: -${window.ShowroomAPI.formatMoney(disc)}</div>
+          <div><strong>Final Fee: ${window.ShowroomAPI.formatMoney(fee - disc)}</strong></div>`;
+        document.getElementById('dd-location-details').innerHTML = `
+          <strong>${hub.name}</strong><br/>${hub.address}, ${hub.city}, ${hub.state_region} (${hub.country_code})<br/>
+          Coordinates: ${hub.latitude}, ${hub.longitude}`;
+      }
+      if (sid && date) {
+        const { slots } = await window.ShowroomAPI.request(`/api/appointments/availability?showroomId=${sid}&date=${date}`);
+        document.getElementById('dd-slot').innerHTML = slots.filter((s) => s.available)
+          .map((s) => `<option value="${s.startIso}|${s.endIso}">${s.label}</option>`).join('') || '<option value="">No slots left</option>';
+      }
+    }
+
+    document.getElementById('dd-showroom').addEventListener('change', updateShowroomAndSlots);
+    document.getElementById('dd-date').addEventListener('change', updateShowroomAndSlots);
+    document.getElementById('dd-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const [slotStartIso, slotEndIso] = document.getElementById('dd-slot').value.split('|');
+      const cfg = await window.ShowroomAPI.request('/api/config/public');
+      const res = await window.ShowroomAPI.request('/api/appointments/book', {
+        method: 'POST',
+        body: JSON.stringify({
+          showroomId: document.getElementById('dd-showroom').value,
+          vehicleId: document.getElementById('dd-vehicle').value,
+          appointmentType: 'test_drive',
+          slotStartIso,
+          slotEndIso,
+          customerName: document.getElementById('dd-name').value,
+          customerEmail: document.getElementById('dd-email').value,
+          customerPhone: document.getElementById('dd-phone').value,
+          currency: window.ShowroomAPI.getCurrency(),
+          paymentProvider: 'stripe',
+        }),
+      });
+      const stripe = Stripe(cfg.stripePublishableKey);
+      const els = stripe.elements({ clientSecret: res.payment.clientSecret, appearance: { theme: 'night' } });
+      els.create('payment').mount('#dd-stripe-el');
+      const btn = document.getElementById('dd-pay-btn');
+      btn.style.display = 'block';
+      btn.onclick = () => stripe.confirmPayment({
+        elements: els,
+        confirmParams: { return_url: `${location.origin}/order-success.html?ref=${res.appointment.booking_ref}` },
+      });
+    });
+    document.addEventListener('DOMContentLoaded', initDemoDrive);
+  </script>
+</body>
+</html>

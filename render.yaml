@@ -2,7 +2,7 @@ services:
   - type: web
     name: ev-showroom-web
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm install && npm run migrate
     startCommand: npm start
     envVars:
@@ -25,4 +25,4 @@ services:
 
 databases:
   - name: ev-showroom-db
-    plan: starter
+    plan: free

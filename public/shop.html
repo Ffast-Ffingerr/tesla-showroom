@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tesla Accessories &amp; Merchandise Store | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <div id="sr-header-mount"></div>
+
+  <main class="sr-container">
+    <h1>Accessories &amp; Merchandise Store</h1>
+    <p class="sr-muted">Purchase accessories independently or alongside a vehicle. Genuine Tesla products and compatible third-party items are clearly labeled.</p>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;">
+      <select id="shop-group" class="sr-select" style="width:auto;">
+        <option value="">All Categories</option>
+        <option value="charging">Charging Accessories</option>
+        <option value="interior">Interior Accessories</option>
+        <option value="exterior">Exterior Accessories</option>
+        <option value="technology">Technology</option>
+        <option value="merchandise">Merchandise</option>
+      </select>
+      <select id="shop-model" class="sr-select" style="width:auto;">
+        <option value="">All Compatible Models</option>
+        <option value="Model 3">Model 3</option>
+        <option value="Model Y">Model Y</option>
+        <option value="Model S">Model S</option>
+        <option value="Model X">Model X</option>
+        <option value="Cybertruck">Cybertruck</option>
+      </select>
+      <input id="shop-q" class="sr-input" placeholder="Search Wall Connector, Floor Mats, Adapter..." style="max-width:300px;" />
+    </div>
+
+    <div id="shop-grid" class="sr-grid-3">Loading accessories...</div>
+  </main>
+
+  <div id="sr-footer-mount"></div>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    async function loadShop() {
+      const qs = new URLSearchParams();
+      const group = document.getElementById('shop-group').value;
+      const model = document.getElementById('shop-model').value;
+      const q = document.getElementById('shop-q').value.trim();
+      if (group) qs.set('group', group);
+      if (model) qs.set('model', model);
+      if (q) qs.set('q', q);
+
+      const { accessories } = await window.ShowroomAPI.request(`/api/accessories?${qs.toString()}`);
+      document.getElementById('shop-grid').innerHTML = accessories.map((a) => `
+        <article class="sr-card">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
+            <span class="${a.is_genuine_oem ? 'sr-badge-oem' : 'sr-badge-3p'}">${a.is_genuine_oem ? 'Genuine Tesla Product' : 'Third-Party Compatible'}</span>
+            <small class="sr-muted">Stock: ${a.stock_qty}</small>
+          </div>
+          <h3 style="margin:12px 0 6px;">${a.name}</h3>
+          <p class="sr-muted" style="font-size:13px;">${a.description}</p>
+          <p style="font-size:18px;"><strong>${window.ShowroomAPI.formatMoney(a.price_cents)}</strong> ${a.price_verified ? '' : '<small class="sr-muted">(Verify Price)</small>'}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="sr-btn sr-btn-primary quick-add" data-id="${a.id}" ${a.stock_qty < 1 ? 'disabled' : ''}>Add to Cart</button>
+            <a class="sr-btn sr-btn-outline" href="/accessory-details.html?slug=${a.slug}">Details &amp; Reviews</a>
+          </div>
+        </article>`).join('') || '<p>No accessories found.</p>';
+
+      document.querySelectorAll('.quick-add').forEach((btn) => btn.addEventListener('click', async () => {
+        await window.ShowroomAPI.request('/api/cart/items', {
+          method: 'POST',
+          body: JSON.stringify({ itemType: 'accessory', accessoryId: btn.dataset.id, quantity: 1 }),
+        });
+        window.dispatchEvent(new Event('sr:cart-updated'));
+        btn.textContent = 'Added';
+      }));
+    }
+    ['shop-group', 'shop-model'].forEach((id) => document.getElementById(id).addEventListener('change', loadShop));
+    document.getElementById('shop-q').addEventListener('input', loadShop);
+    window.addEventListener('sr:currency-changed', loadShop);
+    document.addEventListener('DOMContentLoaded', loadShop);
+  </script>
+</body>
+</html>

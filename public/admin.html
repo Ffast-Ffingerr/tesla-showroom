@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Administration Dashboard | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+</head>
+<body class="sr-shell">
+  <header class="sr-topbar">
+    <a href="/index.html" style="color:#fff;font-weight:700;text-decoration:none;">EV SHOWROOM ADMIN</a>
+    <nav class="sr-nav-links">
+      <a href="/api/admin/export/orders.csv">Export Orders CSV</a>
+      <a href="/account.html">My Account</a>
+    </nav>
+  </header>
+  <main class="sr-container">
+    <h1>Showroom Administration Control Panel</h1>
+    <div id="admin-analytics" class="sr-grid-3" style="margin:20px 0;"></div>
+    <section class="sr-card" style="margin-bottom:24px;">
+      <h2>Promotions Management (25% Vehicle &amp; 50% Appointment Rules)</h2>
+      <div id="admin-promos">Loading promotions...</div>
+    </section>
+    <section class="sr-card" style="margin-bottom:24px;">
+      <h2>Recent Orders &amp; Refunds</h2>
+      <div id="admin-orders">Loading orders...</div>
+      <div id="admin-payments" style="margin-top:16px;"></div>
+    </section>
+    <section class="sr-card">
+      <h2>Customer Enquiries</h2>
+      <div id="admin-enquiries">Loading enquiries...</div>
+    </section>
+  </main>
+  <script src="/js/api-client.js"></script>
+  <script>
+    async function loadAdmin() {
+      try {
+        const [analytics, promos, orders, payments, enquiries] = await Promise.all([
+          window.ShowroomAPI.request('/api/admin/analytics'),
+          window.ShowroomAPI.request('/api/admin/promotions'),
+          window.ShowroomAPI.request('/api/admin/orders'),
+          window.ShowroomAPI.request('/api/admin/payments'),
+          window.ShowroomAPI.request('/api/admin/enquiries').catch(() => ({ enquiries: [] })),
+        ]);
+        document.getElementById('admin-analytics').innerHTML = `
+          <div class="sr-card"><h4>Low Stock SKUs</h4><div style="font-size:24px;">${analytics.lowStockAccessories}</div></div>
+          <div class="sr-card"><h4>Paid Orders</h4><div style="font-size:24px;">${analytics.ordersByKind.reduce((a, b) => a + b.count, 0)}</div></div>
+          <div class="sr-card"><h4>Appointments</h4><div style="font-size:24px;">${analytics.appointmentsByStatus.reduce((a, b) => a + b.count, 0)}</div></div>`;
+        document.getElementById('admin-promos').innerHTML = promos.promotions.map((p) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #26282e;gap:10px;">
+            <div><strong>${p.name}</strong> (${p.discount_percent}% OFF) — Active: ${p.is_active}</div>
+            <button class="sr-btn sr-btn-outline toggle-promo" data-id="${p.id}" data-active="${!p.is_active}">
+              ${p.is_active ? 'Pause Promotion' : 'Activate Promotion'}
+            </button>
+          </div>`).join('');
+        document.querySelectorAll('.toggle-promo').forEach((btn) => btn.addEventListener('click', async (e) => {
+          await window.ShowroomAPI.request(`/api/admin/promotions/${e.target.dataset.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ isActive: e.target.dataset.active === 'true' }),
+          });
+          loadAdmin();
+        }));
+        document.getElementById('admin-orders').innerHTML = orders.orders.map((o) => `
+          <div style="padding:8px 0;border-bottom:1px solid #26282e;">
+            <strong>${o.order_number}</strong> &bull; ${o.order_kind} &bull; ${o.status} &bull; ${o.currency} ${(o.total_cents / 100).toFixed(2)} &bull; ${o.customer_email}
+          </div>`).join('') || '<p>No orders recorded yet.</p>';
+        document.getElementById('admin-payments').innerHTML = payments.payments.map((p) => `
+          <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #26282e;">
+            <span>${p.provider.toUpperCase()} ${p.provider_intent_id} — ${p.status} (${p.currency} ${(p.amount_cents / 100).toFixed(2)})</span>
+            ${p.status === 'succeeded' ? `<button class="sr-btn sr-btn-outline refund-btn" data-id="${p.id}" data-amt="${p.amount_cents}">Refund Full</button>` : ''}
+          </div>`).join('');
+        document.querySelectorAll('.refund-btn').forEach((btn) => btn.addEventListener('click', async (e) => {
+          await window.ShowroomAPI.request(`/api/admin/payments/${e.target.dataset.id}/refund`, {
+            method: 'POST',
+            body: JSON.stringify({ amountCents: Number(e.target.dataset.amt) }),
+          });
+          loadAdmin();
+        }));
+        document.getElementById('admin-enquiries').innerHTML = enquiries.enquiries.map((q) => `
+          <div style="padding:8px 0;border-bottom:1px solid #26282e;"><strong>${q.topic}</strong> — ${q.email} (${q.status})<p>${q.message}</p></div>`).join('') || '<p>No enquiries.</p>';
+      } catch (err) {
+        document.querySelector('main').innerHTML = `<div class="sr-card"><h2>Access Denied</h2><p>${err.message}. Sign in as an administrator on <a href="/login.html" style="color:#fff;">login.html</a>.</p></div>`;
+      }
+    }
+    loadAdmin();
+  </script>
+</body>
+</html>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Energy &amp; Home Backup | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <div id="sr-header-mount"></div>
+
+  <main class="sr-container">
+    <h1>Vehicle-to-Load &amp; Home Backup Energy</h1>
+    <div class="sr-grid-2" style="margin-top:20px;">
+      <div class="sr-card">
+        <h3>Powershare &amp; External Power</h3>
+        <p class="sr-muted">Compatible Model 3 and Model Y trims support 120V 20A AC Vehicle-to-Load via outlet adapter and up to two days of home backup when paired with Powerwall 3. Cybertruck Dual-Motor and Tri-Motor configurations deliver up to 9.6 kW continuous V2L across cabin and bed 120V/240V outlets.</p>
+        <a href="/shop.html" class="sr-btn sr-btn-outline" style="margin-top:12px;">Shop Charging &amp; Powershare Hardware</a>
+      </div>
+      <form id="energy-form" class="sr-card">
+        <h3>Request Energy Hardware Consultation</h3>
+        <label>Name</label><input id="en-name" required class="sr-input" style="margin-bottom:8px;" />
+        <label>Email</label><input id="en-email" type="email" required class="sr-input" style="margin-bottom:8px;" />
+        <label>Message</label><textarea id="en-msg" rows="3" required class="sr-textarea" style="margin-bottom:12px;" placeholder="Tell us about your vehicle model or home backup needs..."></textarea>
+        <button type="submit" class="sr-btn sr-btn-primary">Submit Energy Enquiry</button>
+        <div id="en-status" style="margin-top:10px;font-size:13px;"></div>
+      </form>
+    </div>
+  </main>
+
+  <div id="sr-footer-mount"></div>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    document.getElementById('energy-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await window.ShowroomAPI.request('/api/enquiries', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: document.getElementById('en-name').value,
+          email: document.getElementById('en-email').value,
+          topic: 'Energy & Powershare Consultation',
+          message: document.getElementById('en-msg').value,
+        }),
+      });
+      document.getElementById('en-status').textContent = `Enquiry received (Reference: ${res.enquiry.id}).`;
+    });
+  </script>
+</body>
+</html>

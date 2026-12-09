@@ -1,30 +1,19 @@
-# EV Showroom, Vehicle Sales & Accessories E-Commerce Platform
+# Tesla Showroom — full-stack storefront
 
-Complete Node.js + Express + PostgreSQL + Stripe + PayPal full-stack application covering all 27 storefront, account, checkout, appointment, and RBAC administration pages.
+Node.js 20+, Express, PostgreSQL, Stripe and PayPal showroom application.
 
-## Quick Start
+## Local setup
+1. Install Node.js 20 or newer and PostgreSQL.
+2. Run `npm install`.
+3. Copy `.env.example` to `.env` and set a PostgreSQL `DATABASE_URL` plus three unique secrets of at least 16 characters.
+4. Run `npm run migrate`.
+5. Run `npm start` (or `npm run dev`) and open `http://localhost:3000`.
+6. With the server running and database seeded, run `npm run test:smoke`.
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
-2. Configure environment variables:
-   ```bash
-   cp .env.example .env
-   ```
-3. Run PostgreSQL migrations:
-   ```bash
-   npm run migrate
-   ```
-4. Start the development server:
-   ```bash
-   npm run dev
-   ```
-5. Run the smoke test (with server running):
-   ```bash
-   npm run test:smoke
-   ```
+## Render deployment
+The included `render.yaml` provisions a Node web service and PostgreSQL database. Push this folder to a GitHub repository and create a Render Blueprint from that repository. Confirm the generated database plan is available to your account. Add payment-provider and SMTP credentials in Render Environment before enabling live checkout or email.
 
-## Pre-Launch Notes
-- No live server execution, database migration, payment capture, or production hosting was performed in this environment.
-- Configure your own Stripe (`pk_test_`/`sk_test_`/`whsec_`) and PayPal Sandbox/Live credentials, SMTP settings, regional tax/delivery rules, and unverified merchandise prices in `.env` and `/admin.html` before launch.
+## Important launch checks
+- Payment processing requires valid Stripe/PayPal credentials and verified webhook endpoints; test in sandbox before live mode.
+- Configure SMTP, tax, delivery, legal policies, inventory, and regional settings before accepting orders.
+- No real payment, external supplier integration, production migration, or hosted deployment has been executed as part of packaging.

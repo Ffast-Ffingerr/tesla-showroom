@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EV Showroom | Tesla Vehicle Sales, Appointments &amp; Accessories</title>
+  <meta name="description" content="Explore Model 3, Model Y, Model S, Model X, and Cybertruck inventory, configure vehicles, book showroom test drives, and shop genuine and compatible accessories." />
+  <meta property="og:title" content="EV Showroom | Electric Vehicles &amp; Accessories" />
+  <meta property="og:type" content="website" />
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "AutoDealer",
+    "name": "EV Showroom",
+    "url": "https://yourdomain.com",
+    "description": "Electric vehicle showroom, online ordering, test-drive scheduling, and accessories store."
+  }
+  </script>
+</head>
+<body class="sr-shell">
+  <div id="sr-promo-mount"></div>
+  <div id="sr-header-mount"></div>
+
+  <main>
+    <section class="sr-hero">
+      <div>
+        <span class="sr-pill">SHOWROOM COLLECTION &amp; ONLINE DELIVERY</span>
+        <h1 class="sr-hero-title">Model 3 &amp; Model Y Lineup</h1>
+        <p class="sr-hero-sub">Configure new inventory, compare specifications, or schedule a showroom consultation with verified server-side pricing.</p>
+      </div>
+      <div class="sr-spec-strip">
+        <div class="sr-spec-item"><strong>321–363 mi</strong><span>Model 3 EPA Range Est.</span></div>
+        <div class="sr-spec-item"><strong>348 mi</strong><span>Model Y RWD EPA Est.</span></div>
+        <div class="sr-spec-item"><strong>25% OFF</strong><span>Eligible Xmas Vehicles</span></div>
+        <div class="sr-spec-item"><strong>50% OFF</strong><span>Xmas Appointment Fees</span></div>
+      </div>
+      <div class="sr-hero-actions">
+        <a href="/vehicles.html" class="sr-btn sr-btn-primary">Explore Vehicles</a>
+        <a href="/design.html?slug=model-3-rwd-2026" class="sr-btn sr-btn-outline">Configure Now</a>
+        <a href="/demo-drive.html" class="sr-btn sr-btn-accent">Book Test Drive</a>
+      </div>
+    </section>
+
+    <section class="sr-hero sr-hero-cyber">
+      <div>
+        <span class="sr-pill">UTILITY &amp; PERFORMANCE</span>
+        <h2 class="sr-hero-title">Cybertruck</h2>
+        <p class="sr-hero-sub">Up to 340 miles estimated range, 11,000 lbs towing capacity on Premium/Cyberbeast, and 9.6 kW Vehicle-to-Load AC power.</p>
+      </div>
+      <div class="sr-hero-actions">
+        <a href="/vehicle-details.html?slug=cybertruck-awd-2026" class="sr-btn sr-btn-primary">View Cybertruck</a>
+        <a href="/inventory.html?model=Cybertruck" class="sr-btn sr-btn-outline">Browse Inventory</a>
+      </div>
+    </section>
+
+    <section class="sr-hero sr-hero-alt">
+      <div>
+        <span class="sr-pill">FINAL INVENTORY &amp; PRE-OWNED</span>
+        <h2 class="sr-hero-title">Model S &amp; Model X</h2>
+        <p class="sr-hero-sub">Factory production of Model S and Model X concluded earlier in 2026. Browse remaining showroom inventory and certified pre-owned units.</p>
+      </div>
+      <div class="sr-hero-actions">
+        <a href="/vehicle-details.html?slug=model-s-plaid-2026" class="sr-btn sr-btn-primary">Model S Plaid</a>
+        <a href="/vehicle-details.html?slug=model-x-awd-2026" class="sr-btn sr-btn-outline">Model X AWD</a>
+        <a href="/used-inventory.html" class="sr-btn sr-btn-outline">Used Inventory</a>
+      </div>
+    </section>
+
+    <section class="sr-container">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+        <div>
+          <h2 class="sr-section-title">Featured Showroom Models</h2>
+          <p class="sr-muted" style="margin:0;">Live pricing and Christmas campaign discounts calculated by our backend.</p>
+        </div>
+        <a href="/compare.html" class="sr-btn sr-btn-outline">Compare All Models</a>
+      </div>
+      <div id="home-vehicles-grid" class="sr-grid-3">Loading vehicles...</div>
+    </section>
+
+    <section class="sr-container">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+        <div>
+          <h2 class="sr-section-title">Charging &amp; Accessories Store</h2>
+          <p class="sr-muted" style="margin:0;">Genuine Tesla equipment and clearly labeled third-party compatible accessories.</p>
+        </div>
+        <a href="/shop.html" class="sr-btn sr-btn-primary">Shop All Accessories</a>
+      </div>
+      <div id="home-acc-grid" class="sr-grid-3">Loading accessories...</div>
+    </section>
+  </main>
+
+  <div id="sr-footer-mount"></div>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/storefront-bridge.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    async function renderHome() {
+      const [{ vehicles }, { accessories }] = await Promise.all([
+        window.ShowroomAPI.request('/api/vehicles'),
+        window.ShowroomAPI.request('/api/accessories'),
+      ]);
+      document.getElementById('home-vehicles-grid').innerHTML = vehicles.slice(0, 6).map((v) => `
+        <article class="sr-card">
+          ${v.promotion ? `<span class="sr-badge-promo">${v.promotion.discountPercent}% OFF XMAS</span>` : ''}
+          <h3 style="margin:10px 0 4px;">${v.model_year} ${v.model_family}</h3>
+          <div class="sr-muted" style="font-size:13px;margin-bottom:10px;">${v.trim_name}</div>
+          <p style="font-size:14px;">Range: <strong>${v.epa_range_miles} mi</strong> | 0–60: <strong>${v.acceleration_0_60_sec || '—'} s</strong></p>
+          <div style="margin:12px 0;">
+            ${v.promotion
+              ? `<div class="sr-muted" style="text-decoration:line-through;font-size:13px;">${window.ShowroomAPI.formatMoney(v.base_price_cents)}</div>
+                 <div style="font-size:18px;"><strong>${window.ShowroomAPI.formatMoney(v.promotion.finalPriceCents)}</strong></div>`
+              : `<div style="font-size:18px;"><strong>${window.ShowroomAPI.formatMoney(v.base_price_cents)}</strong></div>`}
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <a href="/vehicle-details.html?slug=${v.slug}" class="sr-btn sr-btn-primary">Details</a>
+            <a href="/design.html?slug=${v.slug}" class="sr-btn sr-btn-outline">Configure</a>
+          </div>
+        </article>`).join('');
+
+      document.getElementById('home-acc-grid').innerHTML = accessories.slice(0, 3).map((a) => `
+        <article class="sr-card">
+          <span class="${a.is_genuine_oem ? 'sr-badge-oem' : 'sr-badge-3p'}">${a.is_genuine_oem ? 'Genuine Tesla OEM' : 'Third-Party Compatible'}</span>
+          <h3 style="margin:10px 0 6px;">${a.name}</h3>
+          <p class="sr-muted" style="font-size:13px;">${a.description}</p>
+          <p><strong>${window.ShowroomAPI.formatMoney(a.price_cents)}</strong></p>
+          <a href="/accessory-details.html?slug=${a.slug}" class="sr-btn sr-btn-outline">View Product</a>
+        </article>`).join('');
+    }
+    window.addEventListener('sr:currency-changed', renderHome);
+    document.addEventListener('DOMContentLoaded', renderHome);
+  </script>
+</body>
+</html>

@@ -2,15 +2,16 @@
   "name": "tesla-showroom-ecommerce",
   "version": "1.0.0",
   "description": "Full-stack Tesla showroom, vehicle sales, paid appointments, and accessories e-commerce platform",
-  "main": "src/server.js",
+  "main": "server.js",
   "engines": {
     "node": ">=20.0.0"
   },
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "node --watch src/server.js",
-    "migrate": "node scripts/migrate.js",
-    "test:smoke": "node scripts/smoke-test.js"
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "migrate": "node migrate.js",
+    "test:smoke": "node smoke-test.js",
+    "check": "node --check server.js && node --check server-app.js"
   },
   "dependencies": {
     "@paypal/paypal-server-sdk": "^1.1.0",

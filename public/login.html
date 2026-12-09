@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Login &amp; Password Reset | EV Showroom</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/showroom-upgrade.css" />
+</head>
+<body class="sr-shell">
+  <div id="sr-header-mount"></div>
+  <main class="sr-container" style="max-width:480px;">
+    <form id="login-form" class="sr-card">
+      <h1>Sign In</h1>
+      <label>Email</label><input id="l-email" type="email" required class="sr-input" style="margin-bottom:10px;" />
+      <label>Password</label><input id="l-pass" type="password" required class="sr-input" style="margin-bottom:14px;" />
+      <button type="submit" class="sr-btn sr-btn-primary" style="width:100%;">Sign In</button>
+      <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:13px;">
+        <a href="/register.html">Create an account</a>
+        <a href="#forgot-box" onclick="document.getElementById('forgot-box').style.display='block';return false;">Forgot password?</a>
+      </div>
+    </form>
+
+    <form id="forgot-box" class="sr-card" style="display:none;margin-top:18px;">
+      <h3>Reset Password</h3>
+      <label>Account Email</label><input id="f-email" type="email" required class="sr-input" style="margin-bottom:10px;" />
+      <button type="submit" class="sr-btn sr-btn-outline" style="width:100%;">Send Reset Link</button>
+      <div id="f-msg" style="margin-top:8px;font-size:13px;"></div>
+    </form>
+
+    <form id="reset-box" class="sr-card" style="display:none;margin-top:18px;">
+      <h3>Set New Password</h3>
+      <label>New Password (min 10 chars)</label><input id="nr-pass" type="password" minlength="10" required class="sr-input" style="margin-bottom:10px;" />
+      <button type="submit" class="sr-btn sr-btn-primary" style="width:100%;">Update Password</button>
+      <div id="nr-msg" style="margin-top:8px;font-size:13px;"></div>
+    </form>
+  </main>
+  <div id="sr-footer-mount"></div>
+  <script src="/js/api-client.js"></script>
+  <script src="/js/app.js"></script>
+  <script>
+    const resetToken = new URLSearchParams(location.search).get('resetToken');
+    if (resetToken) document.getElementById('reset-box').style.display = 'block';
+
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        const res = await window.ShowroomAPI.request('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: document.getElementById('l-email').value, password: document.getElementById('l-pass').value }),
+        });
+        window.location.href = res.user.admin_role ? '/admin.html' : '/account.html';
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    document.getElementById('forgot-box').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await window.ShowroomAPI.request('/api/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: document.getElementById('f-email').value }),
+      });
+      document.getElementById('f-msg').textContent = res.message;
+    });
+
+    document.getElementById('reset-box').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await window.ShowroomAPI.request('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ token: resetToken, newPassword: document.getElementById('nr-pass').value }),
+      });
+      document.getElementById('nr-msg').textContent = res.message;
+    });
+  </script>
+</body>
+</html>

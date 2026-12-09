@@ -43,41 +43,6 @@
   <script src="/js/api-client.js"></script>
   <script src="/js/storefront-bridge.js"></script>
   <script src="/js/app.js"></script>
-  <script>
-    async function loadVehicles() {
-      const m = document.getElementById('v-filter-model').value;
-      const c = document.getElementById('v-filter-cond').value;
-      const qs = new URLSearchParams();
-      if (m) qs.set('model', m);
-      if (c) qs.set('condition', c);
-      const { vehicles } = await window.ShowroomAPI.request(`/api/vehicles?${qs.toString()}`);
-      document.getElementById('vehicles-list').innerHTML = vehicles.map((v) => `
-        <article class="sr-card">
-          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <span class="sr-pill">${v.condition.toUpperCase()} &bull; ${v.production_status.replace('_', ' ').toUpperCase()}</span>
-            ${v.promotion ? `<span class="sr-badge-promo">${v.promotion.discountPercent}% OFF</span>` : ''}
-          </div>
-          <h2 style="margin:12px 0 4px;font-size:20px;">${v.model_year} ${v.model_family}</h2>
-          <p class="sr-muted" style="margin:0 0 12px;">${v.trim_name}</p>
-          <p style="font-size:13px;">EPA Range: <strong>${v.epa_range_miles} mi</strong> &bull; 0–60: <strong>${v.acceleration_0_60_sec || '—'} s</strong><br/>Drivetrain: ${v.drivetrain}<br/>Units Available: ${v.available_units}</p>
-          <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:12px;margin-top:12px;">
-            ${v.promotion
-              ? `<div>Original: ${window.ShowroomAPI.formatMoney(v.base_price_cents)}</div>
-                 <div style="color:#ff6b6f;">Savings: -${window.ShowroomAPI.formatMoney(v.promotion.discountCents)}</div>
-                 <div style="font-size:19px;"><strong>Final: ${window.ShowroomAPI.formatMoney(v.promotion.finalPriceCents)}</strong></div>`
-              : `<div style="font-size:19px;"><strong>${window.ShowroomAPI.formatMoney(v.base_price_cents)}</strong></div>`}
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-            <a class="sr-btn sr-btn-primary" href="/vehicle-details.html?slug=${v.slug}">View Details</a>
-            <a class="sr-btn sr-btn-outline" href="/design.html?slug=${v.slug}">Configure</a>
-            <a class="sr-btn sr-btn-outline" href="/appointments.html?vehicle=${v.id}">Book Visit</a>
-          </div>
-        </article>`).join('') || '<p>No vehicles matched your filter.</p>';
-    }
-    document.getElementById('v-filter-model').addEventListener('change', loadVehicles);
-    document.getElementById('v-filter-cond').addEventListener('change', loadVehicles);
-    window.addEventListener('sr:currency-changed', loadVehicles);
-    document.addEventListener('DOMContentLoaded', loadVehicles);
-  </script>
+  <script src="/js/vehicles-page.js"></script>
 </body>
 </html>

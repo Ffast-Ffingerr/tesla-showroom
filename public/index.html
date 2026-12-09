@@ -95,41 +95,6 @@
   <script src="/js/api-client.js"></script>
   <script src="/js/storefront-bridge.js"></script>
   <script src="/js/app.js"></script>
-  <script>
-    async function renderHome() {
-      const [{ vehicles }, { accessories }] = await Promise.all([
-        window.ShowroomAPI.request('/api/vehicles'),
-        window.ShowroomAPI.request('/api/accessories'),
-      ]);
-      document.getElementById('home-vehicles-grid').innerHTML = vehicles.slice(0, 6).map((v) => `
-        <article class="sr-card">
-          ${v.promotion ? `<span class="sr-badge-promo">${v.promotion.discountPercent}% OFF XMAS</span>` : ''}
-          <h3 style="margin:10px 0 4px;">${v.model_year} ${v.model_family}</h3>
-          <div class="sr-muted" style="font-size:13px;margin-bottom:10px;">${v.trim_name}</div>
-          <p style="font-size:14px;">Range: <strong>${v.epa_range_miles} mi</strong> | 0–60: <strong>${v.acceleration_0_60_sec || '—'} s</strong></p>
-          <div style="margin:12px 0;">
-            ${v.promotion
-              ? `<div class="sr-muted" style="text-decoration:line-through;font-size:13px;">${window.ShowroomAPI.formatMoney(v.base_price_cents)}</div>
-                 <div style="font-size:18px;"><strong>${window.ShowroomAPI.formatMoney(v.promotion.finalPriceCents)}</strong></div>`
-              : `<div style="font-size:18px;"><strong>${window.ShowroomAPI.formatMoney(v.base_price_cents)}</strong></div>`}
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <a href="/vehicle-details.html?slug=${v.slug}" class="sr-btn sr-btn-primary">Details</a>
-            <a href="/design.html?slug=${v.slug}" class="sr-btn sr-btn-outline">Configure</a>
-          </div>
-        </article>`).join('');
-
-      document.getElementById('home-acc-grid').innerHTML = accessories.slice(0, 3).map((a) => `
-        <article class="sr-card">
-          <span class="${a.is_genuine_oem ? 'sr-badge-oem' : 'sr-badge-3p'}">${a.is_genuine_oem ? 'Genuine Tesla OEM' : 'Third-Party Compatible'}</span>
-          <h3 style="margin:10px 0 6px;">${a.name}</h3>
-          <p class="sr-muted" style="font-size:13px;">${a.description}</p>
-          <p><strong>${window.ShowroomAPI.formatMoney(a.price_cents)}</strong></p>
-          <a href="/accessory-details.html?slug=${a.slug}" class="sr-btn sr-btn-outline">View Product</a>
-        </article>`).join('');
-    }
-    window.addEventListener('sr:currency-changed', renderHome);
-    document.addEventListener('DOMContentLoaded', renderHome);
-  </script>
+  <script src="/js/home.js"></script>
 </body>
 </html>
